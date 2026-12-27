@@ -3,129 +3,119 @@
 #include <string.h>
 #include <stdlib.h>
 
-void MenuCharacters(Vector2 mousePos, int* menuState, int* selectedCharacter, Character* enemy, char* battleLog, int maxLogLen) {
-    for (int i = 0; i < 4; i++ ) {
-        if (CheckCollisionPointRec(mousePos, characterButtons[i].rect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && characterButtons[i].logic.stats[STAT_HP] > 0) {
-            if (characterButtons[i].logic.actionDone == false) {
-                *selectedCharacter = i;
-                *menuState = MENU_ACTIONS;
-            }
+#define CLICKED(rect) (CheckCollisionPointRec(mousePos, (rect)) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+
+void MenuCharacters(Vector2 mousePos, int* menuState, int* selectedCharacter, char* battleLog, int maxLogLen) {
+    (void)battleLog; (void)maxLogLen;
+    for (int i = 0; i < PARTY_SIZE; i++) {
+        if (CLICKED(PartyRect(i)) && party[i].stats[STAT_HP] > 0 && !party[i].actionDone) {
+            *selectedCharacter = i;
+            *menuState = MENU_ACTIONS;
         }
     }
-    if (CheckCollisionPointRec(mousePos, actionButtons[3].rect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) *menuState = MENU_ESCAPE_SPARE;
+    if (CLICKED(EXIT_RECT)) *menuState = MENU_ESCAPE_SPARE;
 }
-void MenuActions(Vector2 mousePos, int* menuState, int* selectedCharacter, Character* enemy, char* battleLog, int maxLogLen) {
-    if (CheckCollisionPointRec(mousePos, actionButtons[0].rect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) *menuState = MENU_SELECT_SKILL;
-    if (CheckCollisionPointRec(mousePos, actionButtons[1].rect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        ActionGuard(&characterButtons[*selectedCharacter].logic, battleLog, maxLogLen);
-        characterButtons[*selectedCharacter].logic.actionDone = true;
+
+void MenuActions(Vector2 mousePos, int* menuState, int* selectedCharacter, char* battleLog, int maxLogLen) {
+    if (CLICKED(PartyRect(0))) *menuState = MENU_SELECT_SKILL;          // Fight
+    if (CLICKED(PartyRect(1))) {                                        // Guard
+        ActionGuard(&party[*selectedCharacter], battleLog, maxLogLen);
+        party[*selectedCharacter].actionDone = true;
         gameState = ENEMY_TURN_STATE;
         *menuState = MENU_CHARACTERS;
     }
-    if (CheckCollisionPointRec(mousePos, actionButtons[2].rect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) *menuState = MENU_BAG_ITEMS;
-    Rectangle backRect = { 604, 510, 180, 80 };
-    if (CheckCollisionPointRec(mousePos, backRect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) 
-        *menuState = MENU_CHARACTERS;
+    if (CLICKED(PartyRect(2))) *menuState = MENU_BAG_ITEMS;             // Bag
+    if (CLICKED(BACK_RECT)) *menuState = MENU_CHARACTERS;
 }
-void MenuSkills(Vector2 mousePos, int* menuState, int* selectedCharacter, Character* enemy, char* battleLog, int maxLogLen) {
-    for (int j = 0; j < 6; j++)  {  
-        if (characterButtons[*selectedCharacter].skills[j].logic.cooldown == 0) {
-            if (CheckCollisionPointRec(mousePos, characterButtons[*selectedCharacter].skills[j].rect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
 
-                if (j > 2) characterButtons[*selectedCharacter].skills[j].logic.cooldown = 4; 
+void MenuSkills(Vector2 mousePos, int* menuState, int* selectedCharacter, char* battleLog, int maxLogLen) {
+    Character* hero = &party[*selectedCharacter];
 
-                if (characterButtons[*selectedCharacter].skills[j].logic.harm == true) {
-                    if (rand() % 100 < 15 && j < 3 ) {
-                        characterButtons[*selectedCharacter].logic.actionDone = true;
-                        *menuState = MENU_CLASH;
-                        return;
-                    }
-                    int priority = CheckPriority(&characterButtons[*selectedCharacter].logic, enemy);
-                    if (priority == 1 || (priority == 2 && rand() % 2 == 0)) {
-                        snprintf(battleLog, maxLogLen, "[INTERCEPT] %s is faster and moves first!", enemy->name);
-                        EnemyTurn(enemy, &characterButtons[*selectedCharacter].logic, battleLog, maxLogLen);
-                        if (characterButtons[*selectedCharacter].logic.stats[STAT_HP] > 0) {
-                            char playerLog[256];
-                            ActionSkill(&characterButtons[*selectedCharacter].logic, enemy, &characterButtons[*selectedCharacter].skills[j].logic, playerLog, sizeof(playerLog));
-                            strncat(battleLog, "\n", maxLogLen - strlen(battleLog) - 1);
-                            strncat(battleLog, playerLog, maxLogLen - strlen(battleLog) - 1);
-                            gameState = ENEMY_TURN_STATE;
-                        } else {
-                            strncat(battleLog, "\n...but the hero was knocked out before acting!", maxLogLen - strlen(battleLog) - 1);
-                        }
-                        gameState = ENEMY_TURN_STATE;
-                    } 
-                    else {
-                        ActionSkill(&characterButtons[*selectedCharacter].logic, enemy, &characterButtons[*selectedCharacter].skills[j].logic, battleLog, maxLogLen);
-                        gameState = ENEMY_TURN_STATE;
-                    }
-                } 
-                else {
-                    ActionSkill(&characterButtons[*selectedCharacter].logic, enemy, &characterButtons[*selectedCharacter].skills[j].logic, battleLog, maxLogLen);
-                    gameState = ENEMY_TURN_STATE;
+    for (int j = 0; j < SKILLS_PER_HERO; j++) {
+        Skill* skill = &hero->skills[j];
+        if (skill->cooldown > 0) continue;
+        if (!CLICKED(GridRect(j))) continue;
+
+        skill->cooldown = skill->cooldownMax;
+
+        if (SkillIsHarmful(skill)) {
+            if (SkillCanTriggerClash(skill) && rand() % 100 < 15) {
+                hero->actionDone = true;
+                *menuState = MENU_CLASH;
+                return;
+            }
+            int priority = CheckPriority(hero, &enemy);
+            if (priority == 1 || (priority == 2 && rand() % 2 == 0)) {
+                snprintf(battleLog, maxLogLen, "[INTERCEPT] %s is faster and moves first!", enemy.name);
+                EnemyTurn(&enemy, hero, battleLog, maxLogLen);
+                if (hero->stats[STAT_HP] > 0) {
+                    char playerLog[256];
+                    ActionSkill(hero, &enemy, skill, playerLog, sizeof(playerLog));
+                    strncat(battleLog, "\n", maxLogLen - strlen(battleLog) - 1);
+                    strncat(battleLog, playerLog, maxLogLen - strlen(battleLog) - 1);
+                } else {
+                    strncat(battleLog, "\n...but the hero was knocked out before acting!", maxLogLen - strlen(battleLog) - 1);
                 }
-                characterButtons[*selectedCharacter].logic.actionDone = true; 
-                *menuState = MENU_CHARACTERS; 
-                break;          
+            } else {
+                ActionSkill(hero, &enemy, skill, battleLog, maxLogLen);
             }
+        } else {
+            ActionSkill(hero, &enemy, skill, battleLog, maxLogLen);
         }
-    } 
+        hero->actionDone = true;
+        gameState = ENEMY_TURN_STATE;
+        *menuState = MENU_CHARACTERS;
+        break;
+    }
 }
-void MenuItems(Vector2 mousePos, int* menuState, int* selectedCharacter, Character* enemy, char* battleLog, int maxLogLen){
-    for (int i = 0; i < 5; i++) {
-        if (bag[i].quantity > 0) {
-            if (CheckCollisionPointRec(mousePos, bag[i].rect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                ActionUseObject(bag[i].itemId, &characterButtons[*selectedCharacter].logic, enemy, battleLog, maxLogLen);
-                bag[i].quantity--;
-                characterButtons[*selectedCharacter].logic.actionDone = true; 
-                gameState = ENEMY_TURN_STATE;
-                *menuState = MENU_CHARACTERS;
-            }
+
+void MenuItems(Vector2 mousePos, int* menuState, int* selectedCharacter, char* battleLog, int maxLogLen) {
+    for (int i = 0; i < OBJECT_COUNT; i++) {
+        if (bag[i] > 0 && CLICKED(GridRect(i))) {
+            ActionUseObject(i, &party[*selectedCharacter], &enemy, battleLog, maxLogLen);
+            bag[i]--;
+            party[*selectedCharacter].actionDone = true;
+            gameState = ENEMY_TURN_STATE;
+            *menuState = MENU_CHARACTERS;
+            return;
         }
     }
-    Rectangle backRect = { 40 + (5 % 3) * 240, 420 + (5 / 3) * 80, 220, 60 };
-    if (CheckCollisionPointRec(mousePos, backRect) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) 
-        *menuState = MENU_ACTIONS;  
+    if (CLICKED(GridRect(5))) *menuState = MENU_ACTIONS;    // BACK
 }
-void MenuEscape(Vector2 mousePos, int* menuState, int* selectedCharacter, Character* enemy, char* battleLog, int maxLogLen) {
+
+void MenuEscape(Vector2 mousePos, int* menuState, int* selectedCharacter, char* battleLog, int maxLogLen) {
+    (void)selectedCharacter;
     int leaderIdx = 0;
-    for (int i = 0; i < 4; i++) {
-        if (characterButtons[i].logic.stats[STAT_HP] > 0) {
+    for (int i = 0; i < PARTY_SIZE; i++) {
+        if (party[i].stats[STAT_HP] > 0) {
             leaderIdx = i;
             break;
         }
     }
-    if (CheckCollisionPointRec(mousePos, (Rectangle){350, 240, 100, 40}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        if (ActionEscape(&characterButtons[leaderIdx].logic, enemy, battleLog, maxLogLen)) {
-            fugaRiuscita = true;
+    if (CLICKED(ESCAPE_RECT)) {
+        if (ActionEscape(&party[leaderIdx], &enemy, battleLog, maxLogLen)) {
+            outcome = OUTCOME_ESCAPED;
             gameState = ROUND_END_STATE;
         } else {
-            EnemyTurnRandomTarget(enemy, battleLog, maxLogLen);
+            EnemyTurnRandomTarget(battleLog, maxLogLen);
             *menuState = MENU_CHARACTERS;
-            }
+        }
     }
-    if (CheckCollisionPointRec(mousePos, (Rectangle){350, 310, 100, 40}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (CLICKED(SPARE_RECT)) {
         if (ActionSpare(battleLog, maxLogLen)) {
-            graziaRicevuta = true;
+            outcome = OUTCOME_MERCY;
             gameState = ROUND_END_STATE;
         } else {
-            EnemyTurnRandomTarget(enemy, battleLog, maxLogLen);
+            EnemyTurnRandomTarget(battleLog, maxLogLen);
             *menuState = MENU_CHARACTERS;
         }
     }
 }
-void MenuSafety(Vector2 mousePos, int* menuState, int* selectedCharacter, Character* enemy, char* battleLog, int maxLogLen) {
 
-}
-void (*MenuStateTable[])(Vector2, int* , int* , Character* , char* , int)={
-    [MENU_CHARACTERS] = MenuCharacters,
-    [MENU_ACTIONS] = MenuActions,
+MenuHandler MenuStateTable[MENU_COUNT] = {
+    [MENU_CHARACTERS]   = MenuCharacters,
+    [MENU_ACTIONS]      = MenuActions,
     [MENU_SELECT_SKILL] = MenuSkills,
-    [MENU_BAG_ITEMS] = MenuItems,
-    [MENU_ESCAPE_SPARE] = MenuEscape,
-    [MENU_CLASH] = MenuSafety,
-    [MENU_ESCAPED] = MenuSafety,
-    [MENU_MERCY] = MenuSafety,
-    [MENU_VICTORY] = MenuSafety,
-    [MENU_DEFEAT] = MenuSafety
+    [MENU_BAG_ITEMS]    = MenuItems,
+    [MENU_ESCAPE_SPARE] = MenuEscape
 };

@@ -4,12 +4,12 @@
 #include <stdlib.h>
 #include <time.h>
 
-int main() {
-    srand(time(NULL)); 
+int main(void) {
+    srand(time(NULL));
     InitWindow(800, 600, "Alea for Crisis : Trial of Fortune");
     SetTargetFPS(60);
-    
-    int menuState = 0;
+
+    int menuState = MENU_CHARACTERS;
     int selectedCharacter = 0;
     char battleLog[512] = "Choose an action to begin.";
 
@@ -17,12 +17,12 @@ int main() {
 
     while (!WindowShouldClose()) {
         Vector2 mousePos = GetMousePosition();
-        
-        UpdateMenuLogic(mousePos, &menuState, &selectedCharacter, &enemy, battleLog, sizeof(battleLog));
-        
+
+        UpdateMenuLogic(mousePos, &menuState, &selectedCharacter, battleLog, sizeof(battleLog));
+
         BeginDrawing();
             ClearBackground(DARKGREEN);
-            DrawMenuUI(menuState, selectedCharacter, &enemy, battleLog);
+            DrawMenuUI(menuState, selectedCharacter, battleLog);
         EndDrawing();
     }
     CloseWindow();

@@ -11,8 +11,7 @@ void DrawSkill(int selectedCharacter);
 void DrawItems(int selectedCharacter);
 void DrawEscape(int selectedCharacter);
 void DrawClash(int selectedCharacter);
-void DrawSafety(int selectedCharcater);
 
-extern void (*MenuDrawTable[])(int);
+extern void (*MenuDrawTable[MENU_COUNT])(int);
 
 #endif

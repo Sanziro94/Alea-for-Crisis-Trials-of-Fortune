@@ -3,119 +3,115 @@
 #include <stdio.h>
 
 void DrawCharacterButtons(int selectedCharacter) {
+    (void)selectedCharacter;
     DrawRectangle(0, 500, 800, 100, DARKGRAY);
-    for (int i = 0; i < 4; i++) {
-        if (characterButtons[i].logic.actionDone == false && characterButtons[i].logic.stats[STAT_HP] > 0 ) {
-            DrawRectangleRec(characterButtons[i].rect, LIGHTGRAY);
-            DrawRectangleLinesEx(characterButtons[i].rect, 1, BLACK);
-            DrawText(characterButtons[i].name, characterButtons[i].rect.x + 20, characterButtons[i].rect.y + 30, 20, BLACK);
+    for (int i = 0; i < PARTY_SIZE; i++) {
+        Rectangle r = PartyRect(i);
+        if (!party[i].actionDone && party[i].stats[STAT_HP] > 0) {
+            DrawRectangleRec(r, LIGHTGRAY);
+            DrawRectangleLinesEx(r, 1, BLACK);
+            DrawText(party[i].name, r.x + 20, r.y + 30, 20, BLACK);
         } else {
-            DrawRectangleRec(characterButtons[i].rect, GRAY);
-            DrawRectangleLinesEx(characterButtons[i].rect, 1, DARKGRAY);
-            DrawText(characterButtons[i].name, characterButtons[i].rect.x + 20, characterButtons[i].rect.y + 30, 20, DARKGRAY);
+            DrawRectangleRec(r, GRAY);
+            DrawRectangleLinesEx(r, 1, DARKGRAY);
+            DrawText(party[i].name, r.x + 20, r.y + 30, 20, DARKGRAY);
         }
     }
-    DrawRectangleRec(actionButtons[3].rect, RED);
-    DrawRectangleLinesEx(actionButtons[3].rect, 1, WHITE);
-    DrawText(actionButtons[3].name, actionButtons[3].rect.x + 13, actionButtons[3].rect.y + 10, 20, WHITE);
+    DrawRectangleRec(EXIT_RECT, RED);
+    DrawRectangleLinesEx(EXIT_RECT, 1, WHITE);
+    DrawText("X", EXIT_RECT.x + 13, EXIT_RECT.y + 10, 20, WHITE);
 }
-void DrawActionButtons(int selectedCharacter){
+
+void DrawActionButtons(int selectedCharacter) {
+    (void)selectedCharacter;
+    static const char* const names[3] = { "Fight", "Guard", "Bag" };
+    Color fill[3] = { MAROON, SKYBLUE, GOLD };
+    Color line[3] = { WHITE, BLACK, BLACK };
+    Color text[3] = { WHITE, BLACK, BLACK };
+
     DrawRectangle(0, 500, 800, 100, DARKGRAY);
-    for (int i = 0; i < 4; i++) {
-        if (i == 0) {
-            DrawRectangleRec(actionButtons[i].rect, MAROON);
-            DrawRectangleLinesEx(actionButtons[i].rect, 1, WHITE);
-            DrawText(actionButtons[i].name, actionButtons[i].rect.x + 40, actionButtons[i].rect.y + 30, 20, WHITE);
-        }
-        if (i == 1) {
-            DrawRectangleRec(actionButtons[i].rect, SKYBLUE);
-            DrawRectangleLinesEx(actionButtons[i].rect, 1, BLACK);
-            DrawText(actionButtons[i].name, actionButtons[i].rect.x + 40, actionButtons[i].rect.y + 30, 20, BLACK);
-        }
-        if (i == 2) {
-            DrawRectangleRec(actionButtons[i].rect, GOLD);
-            DrawRectangleLinesEx(actionButtons[i].rect, 1, BLACK);
-            DrawText(actionButtons[i].name, actionButtons[i].rect.x + 40, actionButtons[i].rect.y + 30, 20, BLACK);
-        }
+    for (int i = 0; i < 3; i++) {
+        Rectangle r = PartyRect(i);
+        DrawRectangleRec(r, fill[i]);
+        DrawRectangleLinesEx(r, 1, line[i]);
+        DrawText(names[i], r.x + 40, r.y + 30, 20, text[i]);
     }
-    DrawRectangle(604, 510, 180, 80, RED);
-    DrawRectangleLines(604, 510, 180, 80, WHITE);
-    DrawText("BACK", 644, 540, 20, WHITE); 
+    DrawRectangleRec(BACK_RECT, RED);
+    DrawRectangleLinesEx(BACK_RECT, 1, WHITE);
+    DrawText("BACK", BACK_RECT.x + 40, BACK_RECT.y + 30, 20, WHITE);
 }
+
 void DrawSkill(int selectedCharacter) {
     DrawRectangle(0, 400, 800, 200, DARKGRAY);
-    for (int j = 0; j < 6; j++) {
-        if (characterButtons[selectedCharacter].skills[j].logic.cooldown == 0) {
-            Rectangle r = characterButtons[selectedCharacter].skills[j].rect;
+    for (int j = 0; j < SKILLS_PER_HERO; j++) {
+        const Skill* skill = &party[selectedCharacter].skills[j];
+        Rectangle r = GridRect(j);
+        if (skill->cooldown == 0) {
             DrawRectangleRec(r, MAROON);
             DrawRectangleLinesEx(r, 1, WHITE);
-            DrawText(characterButtons[selectedCharacter].skills[j].name, r.x + 15, r.y + 20, 18, WHITE);
-        }
-        if (characterButtons[selectedCharacter].skills[j].logic.cooldown > 0) {
-            Rectangle r = characterButtons[selectedCharacter].skills[j].rect;
+            DrawText(skill->name, r.x + 15, r.y + 20, 18, WHITE);
+        } else {
             DrawRectangleRec(r, GRAY);
             DrawRectangleLinesEx(r, 1, DARKGRAY);
             DrawText("Recharging", r.x + 15, r.y + 20, 18, DARKGRAY);
         }
     }
 }
+
 void DrawItems(int selectedCharacter) {
+    (void)selectedCharacter;
     DrawRectangle(0, 400, 800, 200, DARKGRAY);
-    for (int i = 0; i < 5; i++) {
-        if (bag[i].quantity > 0) {
-            DrawRectangleRec(bag[i].rect, LIGHTGRAY);
-            DrawRectangleLinesEx(bag[i].rect, 1, BLACK);
-            DrawText(TextFormat("%s (x%d)", bag[i].name, bag[i].quantity), bag[i].rect.x + 15, bag[i].rect.y + 20, 18, BLACK);
+    for (int i = 0; i < OBJECT_COUNT; i++) {
+        Rectangle r = GridRect(i);
+        if (bag[i] > 0) {
+            DrawRectangleRec(r, LIGHTGRAY);
+            DrawRectangleLinesEx(r, 1, BLACK);
+            DrawText(TextFormat("%s (x%d)", objectTable[i].name, bag[i]), r.x + 15, r.y + 20, 18, BLACK);
         } else {
-            DrawRectangleRec(bag[i].rect, GRAY);
-            DrawRectangleLinesEx(bag[i].rect, 1, DARKGRAY);
-            DrawText("Empty", bag[i].rect.x + 15, bag[i].rect.y + 20, 18, DARKGRAY);
+            DrawRectangleRec(r, GRAY);
+            DrawRectangleLinesEx(r, 1, DARKGRAY);
+            DrawText("Empty", r.x + 15, r.y + 20, 18, DARKGRAY);
         }
     }
-    int backX = 40 + (5 % 3) * 240;
-    int backY = 420 + (5 / 3) * 80;
-    DrawRectangle(backX, backY, 220, 60, RED);
-    DrawRectangleLines(backX, backY, 220, 60, WHITE);
-    DrawText("BACK", backX + 80, backY + 20, 18, WHITE);  
+    Rectangle back = GridRect(5);
+    DrawRectangleRec(back, RED);
+    DrawRectangleLinesEx(back, 1, WHITE);
+    DrawText("BACK", back.x + 80, back.y + 20, 18, WHITE);
 }
+
 void DrawEscape(int selectedCharacter) {
+    (void)selectedCharacter;
     DrawRectangle(250, 200, 300, 220, DARKGRAY);
     DrawRectangleLines(250, 200, 300, 220, WHITE);
-            
-    DrawRectangle(350, 240, 100, 40, LIGHTGRAY);
-    DrawText("Escape", 360, 250, 18, BLACK);
 
-    DrawRectangle(350, 310, 100, 40, LIGHTGRAY);
-    DrawText("Spare", 365, 320, 18, BLACK);
+    DrawRectangleRec(ESCAPE_RECT, LIGHTGRAY);
+    DrawText("Escape", ESCAPE_RECT.x + 10, ESCAPE_RECT.y + 10, 18, BLACK);
+
+    DrawRectangleRec(SPARE_RECT, LIGHTGRAY);
+    DrawText("Spare", SPARE_RECT.x + 15, SPARE_RECT.y + 10, 18, BLACK);
 }
-void DrawClash(int selectedCharacter){
+
+void DrawClash(int selectedCharacter) {
     DrawRectangle(100, 380, 600, 200, BLACK);
     DrawRectangleLines(100, 380, 600, 200, RED);
     DrawText("!! ATTACK CLASH !!", 295, 400, 24, ORANGE);
-            
+
     for (int i = 0; i < SEQUENCE_LENGTH; i++) {
         Color stepColor = WHITE;
-        if (i < currentStep) stepColor = GREEN;      
-            else if (i == currentStep) stepColor = YELLOW;        
-        if (sequenceNames[i] != NULL) DrawText(sequenceNames[i], 160 + (i * 100), 450, 22, stepColor);
-    }        
-    float maxClashTime = 2.5f + (characterButtons[selectedCharacter].logic.stats[STAT_SPD] * 0.1f);
+        if (i < currentStep) stepColor = GREEN;
+        else if (i == currentStep) stepColor = YELLOW;
+        DrawText(KeyName(targetSequence[i]), 160 + (i * 100), 450, 22, stepColor);
+    }
+    float maxClashTime = ClashMaxTime(&party[selectedCharacter]);
     DrawRectangle(200, 520, (int)(400 * (timeRemaining / maxClashTime)), 15, RED);
     DrawRectangleLines(200, 520, 400, 15, WHITE);
 }
-void DrawSafety(int selectedCharcater) {
 
-}
-void (*MenuDrawTable[])(int) = {
-    [MENU_CHARACTERS] = DrawCharacterButtons,       
-    [MENU_ACTIONS] = DrawActionButtons,  
-    [MENU_SELECT_SKILL] = DrawSkill,  
-    [MENU_BAG_ITEMS] = DrawItems,
-    [MENU_ESCAPE_SPARE] = DrawEscape,  
-    [MENU_CLASH] = DrawClash,
-    [MENU_ESCAPED] = DrawSafety,
-    [MENU_MERCY] = DrawSafety,
-    [MENU_VICTORY] = DrawSafety,
-    [MENU_DEFEAT] = DrawSafety
+void (*MenuDrawTable[MENU_COUNT])(int) = {
+    [MENU_CHARACTERS]   = DrawCharacterButtons,
+    [MENU_ACTIONS]      = DrawActionButtons,
+    [MENU_SELECT_SKILL] = DrawSkill,
+    [MENU_BAG_ITEMS]    = DrawItems,
+    [MENU_ESCAPE_SPARE] = DrawEscape,
+    [MENU_CLASH]        = DrawClash
 };
-
